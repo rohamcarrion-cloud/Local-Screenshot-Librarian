@@ -1,9 +1,12 @@
-# Local SQLite database created by the proof of concept
+# Local SQLite database and generated thumbnails
 data/*.db
 data/*.db-journal
 data/*.db-wal
 data/*.db-shm
+data/thumbs/
 
 __pycache__/
 *.pyc
 .venv/
+
+frontend/node_modules/
