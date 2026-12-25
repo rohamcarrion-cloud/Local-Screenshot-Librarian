@@ -5,7 +5,7 @@ changing the original, create a thumbnail, run Tesseract OCR on this machine,
 and browse the results in a React gallery.
 
 The gallery can search OCR text, filter by screenshot date, add tags, and
-reveal the original file.
+reveal the original file in its folder.
 
 Everything stays on this computer. There are no cloud OCR APIs and no remote
 services.

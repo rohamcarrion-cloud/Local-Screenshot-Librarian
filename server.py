@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import shutil
 import subprocess
 import threading
@@ -152,36 +153,88 @@ def browse_folder(path_value: str) -> dict:
     }
 
 
+def _desktop_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env.setdefault("DISPLAY", ":1")
+    return env
+
+
+def _launch_detached(command: list[str]) -> None:
+    subprocess.Popen(
+        command,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        env=_desktop_env(),
+    )
+
+
 def reveal_original(record: dict) -> dict:
+    """Show the original in its folder. Never rewrite, move, or delete it."""
     path = Path(record["original_path"])
     if not path.is_file():
         raise LibrarianError(f"Original file is missing: {path}")
-    opener = None
-    for candidate in ("xdg-open", "gio"):
-        if shutil.which(candidate):
-            opener = candidate
-            break
+
     opened = False
+    method = ""
     detail = ""
-    command = None
-    if opener == "gio":
-        command = ["gio", "open", str(path)]
-    elif opener == "xdg-open":
-        command = ["xdg-open", str(path)]
-    if command:
-        # Detach so the gallery request does not wait for the OS viewer to exit.
-        subprocess.Popen(
-            command,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
+    folder = str(path.parent)
+    file_uri = path.resolve().as_uri()
+
+    # Prefer the desktop file manager so the original stays visible in its folder.
+    # Opening the PNG itself often hands it to a browser, which may not show it.
+    if shutil.which("dbus-send"):
+        completed = subprocess.run(
+            [
+                "dbus-send",
+                "--session",
+                "--print-reply",
+                "--dest=org.freedesktop.FileManager1",
+                "/org/freedesktop/FileManager1",
+                "org.freedesktop.FileManager1.ShowItems",
+                f"array:string:{file_uri}",
+                "string:",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=_desktop_env(),
         )
-        opened = True
+        if completed.returncode == 0:
+            opened = True
+            method = "file-manager"
+        else:
+            detail = (completed.stderr or completed.stdout or "").strip()
+
+    if not opened:
+        folder_commands = []
+        if shutil.which("thunar"):
+            folder_commands.append(["thunar", folder])
+        if shutil.which("nautilus"):
+            folder_commands.append(["nautilus", "--select", str(path)])
+        if shutil.which("dolphin"):
+            folder_commands.append(["dolphin", "--select", str(path)])
+        if shutil.which("nemo"):
+            folder_commands.append(["nemo", str(path)])
+        if shutil.which("pcmanfm"):
+            folder_commands.append(["pcmanfm", folder])
+        if folder_commands:
+            _launch_detached(folder_commands[0])
+            opened = True
+            method = folder_commands[0][0]
+        elif shutil.which("xdg-open"):
+            _launch_detached(["xdg-open", folder])
+            opened = True
+            method = "xdg-open-folder"
+
     return {
         "id": record["id"],
         "original_path": str(path),
         "filename": record["filename"],
+        "folder": folder,
         "opened": opened,
+        "method": method,
         "detail": detail,
     }
 

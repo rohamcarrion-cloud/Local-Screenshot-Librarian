@@ -347,8 +347,8 @@ export default function App() {
                 <p className="reveal-result">
                   Original file: {revealInfo.original_path}
                   {revealInfo.opened
-                    ? " (opened on this machine)"
-                    : " (path shown; OS opener did not launch)"}
+                    ? ` (shown in folder ${revealInfo.folder || ""})`
+                    : " (path shown; folder view did not launch)"}
                 </p>
               )}
             </>
