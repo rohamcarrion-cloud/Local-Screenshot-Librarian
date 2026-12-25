@@ -1,0 +1,9 @@
+# Local SQLite database created by the proof of concept
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+__pycache__/
+*.pyc
+.venv/
